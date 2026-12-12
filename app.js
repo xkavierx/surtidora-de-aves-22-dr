@@ -79,23 +79,38 @@ const DEFAULT_MENU = [
   { id: 62, category: "Bebidas y Cervezas", name: "Jugo Natural", desc: "En agua o en leche según disponibilidad.", price: 7000 }
 ];
 
-const MAX_WEEKDAY_RESERVATIONS = 15;
-const MAX_WEEKEND_RESERVATIONS = 20;
+const MAX_WEEKDAY_RESERVATIONS = 7;
+const MAX_WEEKEND_RESERVATIONS = 10;
 const MAX_GUESTS_PER_TABLE = 4;
 
 // ==========================================
 // ESTADO DE LA APLICACIÓN (LOCALSTORAGE)
 // ==========================================
+function loadSavedReservations() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("sa22_reservations"));
+    if (!raw || typeof raw !== "object") {
+      return { weekdayCount: 0, weekendCount: 0, list: [] };
+    }
+    const list = Array.isArray(raw.list) ? raw.list : [];
+    const weekdayCount = Number.isFinite(Number(raw.weekdayCount))
+      ? Number(raw.weekdayCount)
+      : list.filter(r => r.dayType === "weekday").length;
+    const weekendCount = Number.isFinite(Number(raw.weekendCount))
+      ? Number(raw.weekendCount)
+      : list.filter(r => r.dayType === "weekend").length;
+    return { weekdayCount, weekendCount, list };
+  } catch (err) {
+    return { weekdayCount: 0, weekendCount: 0, list: [] };
+  }
+}
+
 let state = {
   phones: JSON.parse(localStorage.getItem("sa22_phones")) || {
     phone1: "322 223 6127",
     phone2: "313 453 9206"
   },
-  reservations: JSON.parse(localStorage.getItem("sa22_reservations")) || {
-    weekdayCount: 0,
-    weekendCount: 0,
-    list: []
-  },
+  reservations: loadSavedReservations(),
   menu: JSON.parse(localStorage.getItem("sa22_menu")) || DEFAULT_MENU,
   cart: [],
   activeCategory: "Todos",
@@ -122,6 +137,15 @@ function sanitizePhone(phone) {
   return phone.replace(/\D/g, "");
 }
 
+function escapeHTML(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // ==========================================
 // RENDERIZADO DE TELÉFONOS Y RESERVAS
 // ==========================================
@@ -146,15 +170,62 @@ function renderPhones() {
   document.getElementById("input-phone-2").value = phone2;
 }
 
+function renderReservationsList() {
+  const publicListEl = document.getElementById("public-reservations-list");
+  const adminListEl = document.getElementById("admin-reservations-list");
+  const list = state.reservations.list || [];
+
+  if (list.length === 0) {
+    if (publicListEl) {
+      publicListEl.innerHTML = `<p class="empty-reservations-msg">Aún no hay mesas reservadas.</p>`;
+    }
+    if (adminListEl) {
+      adminListEl.innerHTML = `<p class="empty-reservations-msg">No hay reservas registradas.</p>`;
+    }
+    return;
+  }
+
+  const cardsHtml = list.map((res, idx) => {
+    const tipoLabel = res.dayType === "weekend" ? "Fin de Semana" : "Entre Semana";
+    return `
+      <div class="reserved-guest-card">
+        <div class="reserved-guest-header">
+          <strong>Mesa #${idx + 1} — ${escapeHTML(tipoLabel)}</strong>
+          <span>${escapeHTML(res.date)} | ${escapeHTML(res.time)}</span>
+        </div>
+        <div class="reserved-guest-details">
+          <span><strong>Nombre:</strong> ${escapeHTML(res.name)}</span>
+          <span><strong>Teléfono:</strong> ${escapeHTML(res.phone)}</span>
+          <span><strong>Personas:</strong> ${escapeHTML(res.guests)}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  if (publicListEl) {
+    publicListEl.innerHTML = cardsHtml;
+  }
+  if (adminListEl) {
+    adminListEl.innerHTML = cardsHtml;
+  }
+}
+
 function updateReservationBooleans() {
   isWeekdayFull = state.reservations.weekdayCount >= MAX_WEEKDAY_RESERVATIONS;
   isWeekendFull = state.reservations.weekendCount >= MAX_WEEKEND_RESERVATIONS;
   hasAvailableTables = !isWeekdayFull || !isWeekendFull;
 
-  document.getElementById("weekday-counter").textContent = `${state.reservations.weekdayCount} / ${MAX_WEEKDAY_RESERVATIONS}`;
-  document.getElementById("weekend-counter").textContent = `${state.reservations.weekendCount} / ${MAX_WEEKEND_RESERVATIONS}`;
-  document.getElementById("admin-weekday-count").textContent = state.reservations.weekdayCount;
-  document.getElementById("admin-weekend-count").textContent = state.reservations.weekendCount;
+  const weekdayEl = document.getElementById("weekday-counter");
+  const weekendEl = document.getElementById("weekend-counter");
+  const adminWeekdayEl = document.getElementById("admin-weekday-count");
+  const adminWeekendEl = document.getElementById("admin-weekend-count");
+
+  if (weekdayEl) weekdayEl.textContent = `${state.reservations.weekdayCount} / ${MAX_WEEKDAY_RESERVATIONS}`;
+  if (weekendEl) weekendEl.textContent = `${state.reservations.weekendCount} / ${MAX_WEEKEND_RESERVATIONS}`;
+  if (adminWeekdayEl) adminWeekdayEl.textContent = state.reservations.weekdayCount;
+  if (adminWeekendEl) adminWeekendEl.textContent = state.reservations.weekendCount;
+
+  renderReservationsList();
 }
 
 // ==========================================
@@ -193,7 +264,7 @@ document.getElementById("reservation-form").addEventListener("submit", function 
       </div>
     `;
     document.getElementById("btn-waitlist").addEventListener("click", () => {
-      feedbackBox.innerHTML = `<p>¡Listo, ${name}! Te hemos anotado en nuestra sala de espera prioritaria para las ${time}. Te contactaremos al ${phone}.</p>`;
+      feedbackBox.innerHTML = `<p>¡Listo, ${escapeHTML(name)}! Te hemos anotado en nuestra sala de espera prioritaria para las ${escapeHTML(time)}. Te contactaremos al ${escapeHTML(phone)}.</p>`;
     });
     return;
   }
@@ -210,10 +281,20 @@ document.getElementById("reservation-form").addEventListener("submit", function 
   saveState();
   updateReservationBooleans();
 
+  const mesaNumero = state.reservations.list.length;
+  const tipoTexto = dayType === "weekend" ? "Fin de Semana" : "Entre Semana";
+
   feedbackBox.classList.add("success");
   feedbackBox.innerHTML = `
     <p>Con mucho gusto guardaremos tu mesa. Te esperamos a esa hora en el mejor restaurante del sur.</p>
-    <small>Detalle: Mesa para ${guests} persona(s) a nombre de ${name} el ${date} a las ${time}.</small>
+    <div class="reservation-confirmed-data">
+      <strong>Datos de la reserva (Mesa #${mesaNumero} — ${escapeHTML(tipoTexto)}):</strong>
+      <span><strong>Nombre:</strong> ${escapeHTML(name)}</span>
+      <span><strong>Teléfono:</strong> ${escapeHTML(phone)}</span>
+      <span><strong>Fecha:</strong> ${escapeHTML(date)}</span>
+      <span><strong>Hora:</strong> ${escapeHTML(time)}</span>
+      <span><strong>Personas:</strong> ${escapeHTML(guests)}</span>
+    </div>
   `;
   e.target.reset();
 });

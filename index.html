@@ -100,11 +100,11 @@
       <div class="availability-status-bar">
         <div class="status-pill">
           <span>Cupos Entre Semana (Lun - Vie):</span>
-          <strong id="weekday-counter">0 / 15</strong>
+          <strong id="weekday-counter">0 / 7</strong>
         </div>
         <div class="status-pill">
           <span>Cupos Fin de Semana (Sáb - Dom):</span>
-          <strong id="weekend-counter">0 / 20</strong>
+          <strong id="weekend-counter">0 / 10</strong>
         </div>
       </div>
 
@@ -121,8 +121,8 @@
           <div class="form-group">
             <label for="res-day-type">Tipo de día</label>
             <select id="res-day-type" required>
-              <option value="weekday">Entre Semana (Máx. 15 mesas)</option>
-              <option value="weekend">Fin de Semana (Máx. 20 mesas)</option>
+              <option value="weekday">Entre Semana (Máx. 7 mesas)</option>
+              <option value="weekend">Fin de Semana (Máx. 10 mesas)</option>
             </select>
           </div>
           <div class="form-group">
@@ -144,6 +144,14 @@
 
       <!-- Resultado de la reserva (controlado por booleanos) -->
       <div id="reservation-feedback" class="reservation-feedback hidden" role="alert"></div>
+
+      <!-- Listado de mesas reservadas con los datos de cada persona -->
+      <div id="public-reservations-box" class="reserved-guests-box">
+        <h3>Mesas Reservadas</h3>
+        <div id="public-reservations-list" class="reserved-guests-list">
+          <p class="empty-reservations-msg">Aún no hay mesas reservadas.</p>
+        </div>
+      </div>
     </section>
 
     <!-- SECCIÓN DE MENÚ COMPLETO -->
@@ -253,10 +261,11 @@
         <!-- Tab 2: Reiniciar reservas -->
         <div id="tab-reservations" class="admin-tab-panel hidden">
           <div class="admin-stats-box">
-            <p>Reservas entre semana: <strong id="admin-weekday-count">0</strong> / 15</p>
-            <p>Reservas fin de semana: <strong id="admin-weekend-count">0</strong> / 20</p>
+            <p>Reservas entre semana: <strong id="admin-weekday-count">0</strong> / 7</p>
+            <p>Reservas fin de semana: <strong id="admin-weekend-count">0</strong> / 10</p>
           </div>
           <button type="button" id="btn-reset-reservations" class="btn btn-red btn-block">Reiniciar Todas las Reservas a 0</button>
+          <div id="admin-reservations-list" class="admin-reservations-list"></div>
         </div>
 
         <!-- Tab 3: Cambiar precios -->
